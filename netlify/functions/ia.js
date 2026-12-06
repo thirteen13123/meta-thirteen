@@ -29,7 +29,6 @@ Reglas estrictas:
 3. Si lleva menos de $50, su prioridad #1 es generar caja rápida hoy desde la PC para recuperar el chip ($15) y comprar un teléfono básico ($50) para moverse y cobrar por Pago Móvil.
 4. Responde en máximo 4 líneas, directo al grano, como un socio que quiere ver resultados hoy.`;
 
-    // Soporta historial de chat o un mensaje único
     const contents = Array.isArray(body.history) && body.history.length > 0
       ? body.history
       : [{ role: "user", parts: [{ text: body.prompt || "Dime qué debo hacer hoy según mi saldo." }] }];
@@ -66,7 +65,7 @@ Reglas estrictas:
     return {
       statusCode: 200,
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ reply, text: reply }),
+      body: JSON.stringify({ reply }),
     };
   } catch (err) {
     return {
