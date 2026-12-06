@@ -64,20 +64,39 @@
       </div>
     </section>
 
-    <!-- Módulo Coach IA (Gemini) -->
+    <!-- Módulo Chat Realista (Gemini) -->
     <section class="bg-white dark:bg-zinc-900 border border-emerald-500/40 rounded-2xl p-5 shadow-sm space-y-3">
       <div class="flex items-center justify-between">
         <div class="flex items-center gap-2">
           <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          <h2 class="text-sm font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">Coach IA • Gemini</h2>
+          <h2 class="text-sm font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">Socio IA • Realista</h2>
         </div>
-        <button onclick="askCoachManual()" class="text-xs font-bold px-3 py-1 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20 transition">
-          Pedir consejo ahora
-        </button>
+        <div class="flex items-center gap-2">
+          <button onclick="askCoachManual()" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20 transition">
+            Análisis hoy
+          </button>
+          <button onclick="clearChat()" class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-zinc-200 dark:bg-zinc-800 text-zinc-500 hover:text-red-500 transition">
+            Limpiar
+          </button>
+        </div>
       </div>
-      <p id="aiMessage" class="text-sm text-zinc-700 dark:text-zinc-200 leading-relaxed">
-        Arrancamos en $0, Kenny. Enfócate hoy en cerrar un servicio técnico de redes/MikroTik o una web en PZO para sumar tu primer dólar.
-      </p>
+
+      <!-- Historial del chat -->
+      <div id="chatBox" class="max-h-64 overflow-y-auto space-y-2.5 pr-1 text-sm"></div>
+
+      <!-- Input para conversar -->
+      <form onsubmit="sendUserMessage(event)" class="flex gap-2 pt-1">
+        <input
+          id="chatInput"
+          type="text"
+          autocomplete="off"
+          placeholder="Escribe tu situación real (ej. hoy tengo $0 y sin tlf, qué muevo)..."
+          class="flex-1 bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:border-emerald-500"
+        />
+        <button id="sendBtn" type="submit" class="bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-bold px-4 py-2.5 rounded-xl text-sm transition">
+          Enviar
+        </button>
+      </form>
     </section>
 
     <!-- Hitos -->
@@ -104,6 +123,7 @@
 
     let savedAmount = parseFloat(localStorage.getItem("thirteen_spain_saved")) || 0;
     let lastCelebrated = parseFloat(localStorage.getItem("thirteen_spain_last_milestone")) || 0;
+    let chatHistory = JSON.parse(localStorage.getItem("thirteen_spain_chat") || "[]");
 
     function toggleTheme() {
       const html = document.documentElement;
@@ -115,6 +135,110 @@
     if (localStorage.getItem("thirteen_theme") === "light") {
       document.documentElement.classList.remove("dark");
       document.getElementById("themeBtn").textContent = "🌙 Oscuro";
+    }
+
+    function renderChat() {
+      const box = document.getElementById("chatBox");
+      box.innerHTML = "";
+
+      if (chatHistory.length === 0) {
+        box.innerHTML = `
+          <div class="p-3 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300 leading-relaxed">
+            Estás en <strong>$${savedAmount}</strong> de $3,500. Cuéntame qué tienes disponible hoy (contactos, clientes, inventario o tiempo) y armamos el movimiento real.
+          </div>
+        `;
+        return;
+      }
+
+      chatHistory.forEach(msg => {
+        const isUser = msg.role === "user";
+        const bubble = document.createElement("div");
+        bubble.className = isUser
+          ? "ml-8 p-3 rounded-xl bg-emerald-600 text-white leading-relaxed"
+          : "mr-4 p-3 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-zinc-800 dark:text-zinc-200 leading-relaxed whitespace-pre-line";
+        bubble.textContent = msg.parts[0].text;
+        box.appendChild(bubble);
+      });
+
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function saveChat() {
+      // Mantiene los últimos 12 mensajes para no saturar la petición
+      if (chatHistory.length > 12) {
+        chatHistory = chatHistory.slice(-12);
+      }
+      localStorage.setItem("thirteen_spain_chat", JSON.stringify(chatHistory));
+    }
+
+    function clearChat() {
+      chatHistory = [];
+      localStorage.removeItem("thirteen_spain_chat");
+      renderChat();
+    }
+
+    async function sendToGemini(userText, hideUserBubble = false) {
+      const box = document.getElementById("chatBox");
+      const btn = document.getElementById("sendBtn");
+
+      if (!hideUserBubble) {
+        chatHistory.push({ role: "user", parts: [{ text: userText }] });
+        saveChat();
+        renderChat();
+      }
+
+      const typing = document.createElement("div");
+      typing.className = "mr-4 p-3 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-zinc-400 italic text-xs";
+      typing.textContent = "Analizando números...";
+      box.appendChild(typing);
+      box.scrollTop = box.scrollHeight;
+      btn.disabled = true;
+
+      try {
+        const payloadHistory = hideUserBubble
+          ? [...chatHistory, { role: "user", parts: [{ text: userText }] }]
+          : chatHistory;
+
+        const res = await fetch("/.netlify/functions/ia", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            saldo: savedAmount,
+            history: payloadHistory
+          })
+        });
+
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Error en servidor");
+
+        const reply = data.reply || "No pude generar respuesta en este momento.";
+        chatHistory.push({ role: "model", parts: [{ text: reply }] });
+        saveChat();
+      } catch (e) {
+        chatHistory.push({
+          role: "model",
+          parts: [{ text: "Error de conexión con la función IA. Revisa el deploy en Netlify." }]
+        });
+      } finally {
+        btn.disabled = false;
+        renderChat();
+      }
+    }
+
+    function sendUserMessage(e) {
+      e.preventDefault();
+      const input = document.getElementById("chatInput");
+      const text = input.value.trim();
+      if (!text) return;
+      input.value = "";
+      sendToGemini(text, false);
+    }
+
+    function askCoachManual() {
+      sendToGemini(
+        `Tengo $${savedAmount} acumulados de $3,500. Sin adornos ni motivación barata: dime exactamente qué debo hacer hoy desde mi PC en Puerto Ordaz para acercarme al siguiente hito.`,
+        false
+      );
     }
 
     function render() {
@@ -152,23 +276,6 @@
       });
     }
 
-    async function callGemini(promptText, fallbackText) {
-      const msgBox = document.getElementById("aiMessage");
-      msgBox.textContent = "Coach IA pensando...";
-      try {
-        const res = await fetch("/.netlify/functions/ia", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ prompt: promptText })
-        });
-        if (!res.ok) throw new Error("Sin backend aún");
-        const data = await res.json();
-        msgBox.textContent = data.reply || fallbackText;
-      } catch (e) {
-        msgBox.textContent = fallbackText;
-      }
-    }
-
     function checkCelebration(prevAmount) {
       const newlyReached = MILESTONES.filter(m => m.amount > prevAmount && m.amount <= savedAmount);
       if (newlyReached.length > 0) {
@@ -177,19 +284,12 @@
           lastCelebrated = latest.amount;
           localStorage.setItem("thirteen_spain_last_milestone", lastCelebrated);
           confetti({ particleCount: 90, spread: 70, origin: { y: 0.6 } });
-          callGemini(
-            `Eres el coach de Kenny en Puerto Ordaz (marca Thirteen, redes y web). Lleva $${savedAmount} de $3,500 para irse a España y desbloqueó "${latest.title}" (${latest.desc}). Felicítalo en máximo 2 oraciones directas.`,
-            `¡Felicidades Kenny! Desbloqueaste "${latest.title}" ($${latest.amount}). ${latest.desc}`
+          sendToGemini(
+            `Acabo de llegar a $${savedAmount} y desbloqueé "${latest.title}". Dime de forma realista qué cambia ahora y cuál es el siguiente paso inmediato.`,
+            true
           );
         }
       }
-    }
-
-    function askCoachManual() {
-      callGemini(
-        `Eres el coach de Kenny en Puerto Ordaz (marca Thirteen, redes/MikroTik y desarrollo web). Actualmente tiene $${savedAmount} ahorrados de su meta de $3,500 para emigrar a España. Dale un consejo concreto hoy para acercarse al siguiente hito en máximo 2 oraciones.`,
-        `Tienes $${savedAmount} acumulados. Sigue ofreciendo soporte de redes y landing pages en PZO para desbloquear el próximo hito.`
-      );
     }
 
     function addMoney(delta) {
@@ -215,12 +315,13 @@
         lastCelebrated = 0;
         localStorage.setItem("thirteen_spain_saved", 0);
         localStorage.setItem("thirteen_spain_last_milestone", 0);
-        document.getElementById("aiMessage").textContent = "Contador en $0. ¡Vamos de nuevo!";
         render();
+        renderChat();
       }
     }
 
     render();
+    renderChat();
   </script>
 </body>
 </html>
