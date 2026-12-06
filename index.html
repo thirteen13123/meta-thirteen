@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Meta España | THIRTEEN</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = { darkMode: 'class' }
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&display=swap');
+    body { font-family: 'Inter', sans-serif; }
+  </style>
+</head>
+<body class="min-h-screen bg-zinc-100 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100 transition-colors duration-300 flex flex-col items-center px-4 py-8">
+
+  <div class="w-full max-w-2xl space-y-6">
+    <!-- Header -->
+    <header class="flex items-center justify-between border-b border-zinc-300 dark:border-zinc-800 pb-4">
+      <div>
+        <span class="text-xs font-bold tracking-widest uppercase text-emerald-600 dark:text-emerald-400">THIRTEEN • META PERSONAL</span>
+        <h1 class="text-2xl sm:text-3xl font-black tracking-tight">Ruta a España 🇪🇸</h1>
+      </div>
+      <div class="flex items-center gap-3">
+        <button onclick="toggleTheme()" id="themeBtn" class="px-3 py-1.5 rounded-lg text-xs font-bold border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:opacity-80 transition">
+          ☀️ Claro
+        </button>
+        <div class="text-right">
+          <p class="text-xs text-zinc-500 dark:text-zinc-400">Meta Final</p>
+          <p class="text-xl font-extrabold text-emerald-600 dark:text-emerald-400">$3,500</p>
+        </div>
+      </div>
+    </header>
+
+    <!-- Panel de Saldo y Barra -->
+    <section class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-6 shadow-sm space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div>
+          <p class="text-sm text-zinc-500 dark:text-zinc-400">Ahorro acumulado</p>
+          <div class="flex items-baseline gap-2">
+            <span id="currentAmount" class="text-4xl sm:text-5xl font-black">$0</span>
+            <span id="percentText" class="text-sm font-bold text-emerald-600 dark:text-emerald-400">0.0%</span>
+          </div>
+        </div>
+        <div class="flex gap-2">
+          <button onclick="addMoney(1)" class="px-3 py-2 bg-zinc-200 dark:bg-zinc-800 hover:bg-emerald-500 hover:text-white rounded-lg text-sm font-bold transition">+$1</button>
+          <button onclick="addMoney(10)" class="px-3 py-2 bg-zinc-200 dark:bg-zinc-800 hover:bg-emerald-500 hover:text-white rounded-lg text-sm font-bold transition">+$10</button>
+          <button onclick="addMoney(50)" class="px-3 py-2 bg-zinc-200 dark:bg-zinc-800 hover:bg-emerald-500 hover:text-white rounded-lg text-sm font-bold transition">+$50</button>
+        </div>
+      </div>
+
+      <!-- Barra de progreso -->
+      <div class="w-full bg-zinc-200 dark:bg-zinc-800 h-5 rounded-full overflow-hidden p-1">
+        <div id="progressBar" class="bg-gradient-to-r from-emerald-500 to-teal-400 h-full rounded-full transition-all duration-500" style="width: 0%"></div>
+      </div>
+
+      <!-- Input manual -->
+      <div class="flex flex-col sm:flex-row gap-2 pt-1">
+        <input id="customInput" type="number" step="0.5" placeholder="Monto en USD (ej. 25 o -10)" class="flex-1 bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-emerald-500" />
+        <button onclick="applyCustom()" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-5 py-2.5 rounded-xl text-sm transition">Registrar</button>
+        <button onclick="resetProgress()" class="bg-zinc-200 dark:bg-zinc-800 hover:bg-red-600 hover:text-white text-zinc-600 dark:text-zinc-400 font-semibold px-3 py-2.5 rounded-xl text-xs transition">Reiniciar</button>
+      </div>
+    </section>
+
+    <!-- Módulo Coach IA (Gemini) -->
+    <section class="bg-white dark:bg-zinc-900 border border-emerald-500/40 rounded-2xl p-5 shadow-sm space-y-3">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+          <h2 class="text-sm font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">Coach IA • Gemini</h2>
+        </div>
+        <button onclick="askCoachManual()" class="text-xs font-bold px-3 py-1 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20 transition">
+          Pedir consejo ahora
+        </button>
+      </div>
+      <p id="aiMessage" class="text-sm text-zinc-700 dark:text-zinc-200 leading-relaxed">
+        Arrancamos en $0, Kenny. Enfócate hoy en cerrar un servicio técnico de redes/MikroTik o una web en PZO para sumar tu primer dólar.
+      </p>
+    </section>
+
+    <!-- Hitos -->
+    <section class="space-y-3">
+      <h3 class="text-sm font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Hitos Desbloqueables</h3>
+      <div id="milestonesList" class="space-y-2.5"></div>
+    </section>
+  </div>
+
+  <script>
+    const GOAL = 3500;
+    const MILESTONES = [
+      { amount: 1, title: "Primer dólar en caja", desc: "Ya rompiste el cero. Un pasaje o café en PZO." },
+      { amount: 5, title: "Conectores y arranque", desc: "Puedes comprar conectores RJ45, patch cords o recargar saldo." },
+      { amount: 15, title: "Línea recuperada", desc: "Alcanza para recuperar tu chip Digitel/Movistar y activar datos." },
+      { amount: 50, title: "Primer teléfono básico", desc: "Ya puedes comprar un teléfono Android básico para tener WhatsApp y Pago Móvil en la calle." },
+      { amount: 120, title: "Teléfono operativo + stock", desc: "Un mejor equipo móvil o tus primeros insumos de fibra para revender con Thirteen." },
+      { amount: 250, title: "Pasaporte y apostillas", desc: "Cubres aranceles de pasaporte, legalización y apostilla de título y notas." },
+      { amount: 500, title: "Colchón de emergencia", desc: "Respaldo real en Puerto Ordaz mientras sigues facturando redes y web." },
+      { amount: 1000, title: "Boleto aéreo listo", desc: "Ya te alcanza para el pasaje hacia España." },
+      { amount: 2000, title: "Matrícula FP + Seguro", desc: "Cubres inscripción en Formación Profesional de Redes/Sistemas en España y seguro médico." },
+      { amount: 3500, title: "¡META CUMPLIDA: ESPAÑA!", desc: "Pasaje, papeles, matrícula y primeros meses cubiertos. ¡Nos fuimos!" }
+    ];
+
+    let savedAmount = parseFloat(localStorage.getItem("thirteen_spain_saved")) || 0;
+    let lastCelebrated = parseFloat(localStorage.getItem("thirteen_spain_last_milestone")) || 0;
+
+    function toggleTheme() {
+      const html = document.documentElement;
+      const isDark = html.classList.toggle("dark");
+      document.getElementById("themeBtn").textContent = isDark ? "☀️ Claro" : "🌙 Oscuro";
+      localStorage.setItem("thirteen_theme", isDark ? "dark" : "light");
+    }
+
+    if (localStorage.getItem("thirteen_theme") === "light") {
+      document.documentElement.classList.remove("dark");
+      document.getElementById("themeBtn").textContent = "🌙 Oscuro";
+    }
+
+    function render() {
+      const pct = Math.min((savedAmount / GOAL) * 100, 100);
+      document.getElementById("currentAmount").textContent = `$${savedAmount.toLocaleString("en-US", { minimumFractionDigits: savedAmount % 1 !== 0 ? 2 : 0 })}`;
+      document.getElementById("percentText").textContent = `${pct.toFixed(1)}%`;
+      document.getElementById("progressBar").style.width = `${pct}%`;
+
+      const list = document.getElementById("milestonesList");
+      list.innerHTML = "";
+
+      MILESTONES.forEach(m => {
+        const unlocked = savedAmount >= m.amount;
+        const item = document.createElement("div");
+        item.className = `p-4 rounded-xl border transition ${
+          unlocked
+            ? "bg-emerald-500/10 border-emerald-500/50"
+            : "bg-white dark:bg-zinc-900/60 border-zinc-200 dark:border-zinc-800 opacity-75"
+        }`;
+        item.innerHTML = `
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+              <span class="text-lg">${unlocked ? "✅" : "🔒"}</span>
+              <div>
+                <p class="font-bold text-sm">${m.title}</p>
+                <p class="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">${m.desc}</p>
+              </div>
+            </div>
+            <span class="text-xs font-extrabold px-2.5 py-1 rounded-full ${
+              unlocked ? "bg-emerald-500 text-white" : "bg-zinc-200 dark:bg-zinc-800 text-zinc-500"
+            }">$${m.amount}</span>
+          </div>
+        `;
+        list.appendChild(item);
+      });
+    }
+
+    async function callGemini(promptText, fallbackText) {
+      const msgBox = document.getElementById("aiMessage");
+      msgBox.textContent = "Coach IA pensando...";
+      try {
+        const res = await fetch("/.netlify/functions/ia", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ prompt: promptText })
+        });
+        if (!res.ok) throw new Error("Sin backend aún");
+        const data = await res.json();
+        msgBox.textContent = data.reply || fallbackText;
+      } catch (e) {
+        msgBox.textContent = fallbackText;
+      }
+    }
+
+    function checkCelebration(prevAmount) {
+      const newlyReached = MILESTONES.filter(m => m.amount > prevAmount && m.amount <= savedAmount);
+      if (newlyReached.length > 0) {
+        const latest = newlyReached[newlyReached.length - 1];
+        if (latest.amount > lastCelebrated) {
+          lastCelebrated = latest.amount;
+          localStorage.setItem("thirteen_spain_last_milestone", lastCelebrated);
+          confetti({ particleCount: 90, spread: 70, origin: { y: 0.6 } });
+          callGemini(
+            `Eres el coach de Kenny en Puerto Ordaz (marca Thirteen, redes y web). Lleva $${savedAmount} de $3,500 para irse a España y desbloqueó "${latest.title}" (${latest.desc}). Felicítalo en máximo 2 oraciones directas.`,
+            `¡Felicidades Kenny! Desbloqueaste "${latest.title}" ($${latest.amount}). ${latest.desc}`
+          );
+        }
+      }
+    }
+
+    function askCoachManual() {
+      callGemini(
+        `Eres el coach de Kenny en Puerto Ordaz (marca Thirteen, redes/MikroTik y desarrollo web). Actualmente tiene $${savedAmount} ahorrados de su meta de $3,500 para emigrar a España. Dale un consejo concreto hoy para acercarse al siguiente hito en máximo 2 oraciones.`,
+        `Tienes $${savedAmount} acumulados. Sigue ofreciendo soporte de redes y landing pages en PZO para desbloquear el próximo hito.`
+      );
+    }
+
+    function addMoney(delta) {
+      const prev = savedAmount;
+      savedAmount = Math.max(0, +(savedAmount + delta).toFixed(2));
+      localStorage.setItem("thirteen_spain_saved", savedAmount);
+      render();
+      checkCelebration(prev);
+    }
+
+    function applyCustom() {
+      const input = document.getElementById("customInput");
+      const val = parseFloat(input.value);
+      if (!isNaN(val) && val !== 0) {
+        addMoney(val);
+        input.value = "";
+      }
+    }
+
+    function resetProgress() {
+      if (confirm("¿Reiniciar el contador a $0?")) {
+        savedAmount = 0;
+        lastCelebrated = 0;
+        localStorage.setItem("thirteen_spain_saved", 0);
+        localStorage.setItem("thirteen_spain_last_milestone", 0);
+        document.getElementById("aiMessage").textContent = "Contador en $0. ¡Vamos de nuevo!";
+        render();
+      }
+    }
+
+    render();
+  </script>
+</body>
+</html>
